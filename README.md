@@ -3,7 +3,7 @@
 A full-stack trip expense splitter built for the **CodeChef VIT Chennai Web Dev recruitment task** (*The Arunachal Trip*).
 One friend pays at each stop; Sliced works out everyone's exact share (to the paisa) and the **fewest payments** needed to settle the whole trip.
 
-**Live demo:** `<your Render link here>` · **Video:** `<your video link here>`
+**Live demo:** `https://sliced-eg5f.onrender.com.` 
 
 > Tip for reviewers: on the home page click **"Try the Arunachal demo trip"**. It loads the exact example from the task PDF, and the dashboard shows Aarav +₹88, Bhavya +₹288, Charan +₹498, Diya −₹874, settled in 3 payments.
 
