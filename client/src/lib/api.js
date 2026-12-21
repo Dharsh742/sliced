@@ -1,12 +1,17 @@
 // Tiny wrapper around fetch for our Express API.
 // In development Vite proxies /api to localhost:5000; in production the same
 // server serves both the API and this React app, so a relative URL works.
+import { getOwnerId } from './owner.js';
+
 const BASE = import.meta.env.VITE_API_URL || '';
 
 async function request(method, path, body) {
   const res = await fetch(`${BASE}/api${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: {
+      'X-Owner-Id': getOwnerId(), // which device is asking (private trips)
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (res.status === 204) return null;
@@ -30,4 +35,5 @@ export const api = {
   deleteExpense: (id, eid) => request('DELETE', `/trips/${id}/expenses/${eid}`),
   addPayment: (id, body) => request('POST', `/trips/${id}/payments`, body),
   deletePayment: (id, payid) => request('DELETE', `/trips/${id}/payments/${payid}`),
+  joinTrip: (id, code) => request('POST', `/trips/${id}/join`, { code }),
 };

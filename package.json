@@ -9,7 +9,7 @@
     "start": "npm start --prefix server",
     "dev:server": "npm run dev --prefix server",
     "dev:client": "npm run dev --prefix client",
-    "test": "node --test server/tests/splitMath.test.js"
+    "test": "node --test server/tests/splitMath.test.js server/tests/owner.test.js"
   },
   "engines": { "node": ">=18" }
 }

@@ -23,6 +23,7 @@ export default function TripPage() {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null); // expense being edited
   const [showForm, setShowForm] = useState(false);
+  const [copied, setCopied] = useState(false); // "Link copied" feedback on the Share button
 
   useEffect(() => {
     api.getTrip(id).then(setTrip).catch(e => setError(e.message));
@@ -52,8 +53,24 @@ export default function TripPage() {
   // Friendship meter: everyone who doesn't owe money (net >= 0) counts as "saved"
   const saved = trip.summary.balances.filter(b => b.net >= 0).length;
 
+  // Share link: anyone who opens it gets this trip on their own device too
+  async function shareTrip() {
+    const link = `${window.location.origin}/join/${trip._id}/${trip.shareCode}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `Sliced: ${trip.name}`, text: 'Join our trip on Sliced', url: link });
+      else await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('Copy this link and send it to your friends:', link);
+    }
+  }
+
   async function deleteTrip() {
-    if (!window.confirm(`Delete "${trip.name}" and all its expenses?`)) return;
+    const msg = trip.isCreator
+      ? `Delete "${trip.name}" for everyone, with all its expenses?`
+      : `Remove "${trip.name}" from this device? Your friends keep it.`;
+    if (!window.confirm(msg)) return;
     await api.deleteTrip(id);
     navigate('/');
   }
@@ -87,7 +104,10 @@ export default function TripPage() {
             <button className="btn primary" onClick={() => { setEditing(null); setShowForm(true); setTab('expenses'); }}>
               + Add expense
             </button>
-            <button className="btn ghost small danger" onClick={deleteTrip}>Delete trip</button>
+            {trip.shareCode && (
+              <button className="btn ghost small" onClick={shareTrip}>{copied ? 'Link copied ✓' : 'Share trip'}</button>
+            )}
+            <button className="btn ghost small danger" onClick={deleteTrip}>{trip.isCreator ? 'Delete trip' : 'Leave trip'}</button>
           </div>
         </div>
       </div>

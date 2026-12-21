@@ -3,6 +3,7 @@ import { Routes, Route, Link, useNavigate } from 'react-router-dom';
 import Intro from './components/Intro.jsx';
 import Home from './pages/Home.jsx';
 import TripPage from './pages/TripPage.jsx';
+import JoinTrip from './pages/JoinTrip.jsx';
 
 export default function App() {
   // Play the opening animation once per browser session
@@ -36,6 +37,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/trip/:id" element={<TripPage />} />
+          <Route path="/join/:id/:code" element={<JoinTrip />} />
           <Route path="*" element={<p className="muted">Page not found. <Link to="/">Go home</Link></p>} />
         </Routes>
       </main>
