@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import Trip from '../models/Trip.js';
+import { requireOwner, newShareCode, canAccess } from '../utils/owner.js';
 import {
   toPaise,
   computeShares,
@@ -9,6 +11,9 @@ import {
 } from '../../shared/splitMath.js';
 
 const router = Router();
+
+// Every trip route needs the caller's device ID (X-Owner-Id header)
+router.use(requireOwner);
 
 // Small helper so async route errors reach the error handler in index.js
 const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -20,15 +25,23 @@ function httpError(status, message) {
   return err;
 }
 
-async function findTrip(id) {
+/**
+ * Load a trip the caller is allowed to see. A trip that exists but belongs
+ * to another device gets the same 404 as a missing one, so nobody can probe
+ * for other people's trip IDs.
+ */
+async function findTrip(req) {
+  const id = req.params.id;
+  if (!mongoose.isValidObjectId(id)) throw httpError(404, 'Trip not found');
   const trip = await Trip.findById(id);
-  if (!trip) throw httpError(404, 'Trip not found');
+  if (!canAccess(trip, req.ownerId)) throw httpError(404, 'Trip not found');
   return trip;
 }
 
 /** Turn a trip document into JSON + the calculated dashboard numbers. */
-function withSummary(trip) {
-  const t = trip.toObject();
+function withSummary(trip, ownerId) {
+  const { ownerIds, createdBy, ...t } = trip.toObject(); // never send other devices' IDs to the browser
+  t.isCreator = createdBy === ownerId;
   const participants = t.participants.map(p => ({ id: String(p._id), name: p.name }));
   const expenses = t.expenses.map(e => ({
     paidBy: String(e.paidBy),
@@ -115,7 +128,7 @@ function buildExpense(trip, body) {
 
 // GET /api/trips -> list of trips (light summary for the home page)
 router.get('/', wrap(async (req, res) => {
-  const trips = await Trip.find().sort({ updatedAt: -1 }).lean();
+  const trips = await Trip.find({ ownerIds: req.ownerId }).sort({ updatedAt: -1 }).lean();
   res.json(trips.map(t => ({
     _id: t._id,
     name: t.name,
@@ -137,14 +150,18 @@ router.post('/', wrap(async (req, res) => {
     .filter(p => p.name);
   const lower = cleaned.map(p => p.name.toLowerCase());
   if (new Set(lower).size !== lower.length) throw httpError(400, 'Two friends have the same name');
-  const trip = await Trip.create({ name, destination, participants: cleaned });
-  res.status(201).json(withSummary(trip));
+  const trip = await Trip.create({
+    name, destination, participants: cleaned,
+    ownerIds: [req.ownerId], createdBy: req.ownerId, shareCode: newShareCode(),
+  });
+  res.status(201).json(withSummary(trip, req.ownerId));
 }));
 
 // POST /api/trips/demo -> creates the Arunachal example from the task PDF
 // (handy for testing: the dashboard should show +88 / +288 / +498 / -874)
 router.post('/demo', wrap(async (req, res) => {
   const trip = new Trip({
+    ownerIds: [req.ownerId], createdBy: req.ownerId, shareCode: newShareCode(),
     name: 'Arunachal Trip (demo)',
     destination: 'Tawang · Bomdila',
     participants: ['Aarav', 'Bhavya', 'Charan', 'Diya'].map(name => ({
@@ -167,32 +184,55 @@ router.post('/demo', wrap(async (req, res) => {
   ];
   for (const body of bodies) trip.expenses.push(buildExpense(trip, body));
   await trip.save();
-  res.status(201).json(withSummary(trip));
+  res.status(201).json(withSummary(trip, req.ownerId));
 }));
 
 // GET /api/trips/:id -> full trip + balances + settlement plan
 router.get('/:id', wrap(async (req, res) => {
-  res.json(withSummary(await findTrip(req.params.id)));
+  res.json(withSummary(await findTrip(req), req.ownerId));
 }));
 
 // PATCH /api/trips/:id { name, destination }
 router.patch('/:id', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   if (req.body.name !== undefined) trip.name = req.body.name;
   if (req.body.destination !== undefined) trip.destination = req.body.destination;
   await trip.save();
-  res.json(withSummary(trip));
+  res.json(withSummary(trip, req.ownerId));
 }));
 
+// The creator deletes the trip for everyone; anyone else who joined just leaves it.
 router.delete('/:id', wrap(async (req, res) => {
-  await Trip.findByIdAndDelete(req.params.id);
+  const trip = await findTrip(req);
+  if (trip.createdBy === req.ownerId) {
+    await trip.deleteOne();
+  } else {
+    trip.ownerIds = trip.ownerIds.filter(id => id !== req.ownerId);
+    await trip.save();
+  }
   res.status(204).end();
+}));
+
+// POST /api/trips/:id/join { code } -> a friend opened a share link.
+// If the code matches, add this device to the trip's owners.
+router.post('/:id/join', wrap(async (req, res) => {
+  const id = req.params.id;
+  if (!mongoose.isValidObjectId(id)) throw httpError(404, 'Trip not found');
+  const code = String(req.body.code || '');
+  const trip = await Trip.findById(id);
+  // same 404 for "no such trip" and "wrong code"
+  if (!trip || !trip.shareCode || code !== trip.shareCode) throw httpError(404, 'This share link is not valid');
+  if (!trip.ownerIds.includes(req.ownerId)) {
+    trip.ownerIds.push(req.ownerId);
+    await trip.save();
+  }
+  res.json(withSummary(trip, req.ownerId));
 }));
 
 // ---------------- Participants ----------------
 
 router.post('/:id/participants', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   const name = String(req.body.name || '').trim();
   if (!name) throw httpError(400, 'Name is required');
   if (trip.participants.some(p => p.name.toLowerCase() === name.toLowerCase())) {
@@ -200,23 +240,23 @@ router.post('/:id/participants', wrap(async (req, res) => {
   }
   trip.participants.push({ name, upiId: req.body.upiId || '' });
   await trip.save();
-  res.status(201).json(withSummary(trip));
+  res.status(201).json(withSummary(trip, req.ownerId));
 }));
 
 router.patch('/:id/participants/:pid', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   const p = trip.participants.id(req.params.pid);
   if (!p) throw httpError(404, 'Friend not found');
   if (req.body.name !== undefined) p.name = String(req.body.name).trim() || p.name;
   if (req.body.upiId !== undefined) p.upiId = String(req.body.upiId).trim();
   await trip.save();
-  res.json(withSummary(trip));
+  res.json(withSummary(trip, req.ownerId));
 }));
 
 // A friend can only be removed if no expense or payment mentions them,
 // otherwise the balances would stop adding up.
 router.delete('/:id/participants/:pid', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   const pid = req.params.pid;
   const used =
     trip.expenses.some(e => String(e.paidBy) === pid || e.shares.some(s => String(s.participant) === pid)) ||
@@ -224,39 +264,39 @@ router.delete('/:id/participants/:pid', wrap(async (req, res) => {
   if (used) throw httpError(400, 'This friend is part of existing expenses. Delete those first.');
   trip.participants.pull(pid);
   await trip.save();
-  res.json(withSummary(trip));
+  res.json(withSummary(trip, req.ownerId));
 }));
 
 // ---------------- Expenses ----------------
 
 router.post('/:id/expenses', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   trip.expenses.push(buildExpense(trip, req.body));
   await trip.save();
-  res.status(201).json(withSummary(trip));
+  res.status(201).json(withSummary(trip, req.ownerId));
 }));
 
 router.put('/:id/expenses/:eid', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   const existing = trip.expenses.id(req.params.eid);
   if (!existing) throw httpError(404, 'Expense not found');
   existing.set({ items: [], participants: [], ...buildExpense(trip, req.body) });
   await trip.save();
-  res.json(withSummary(trip));
+  res.json(withSummary(trip, req.ownerId));
 }));
 
 router.delete('/:id/expenses/:eid', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   trip.expenses.pull(req.params.eid);
   await trip.save();
-  res.json(withSummary(trip));
+  res.json(withSummary(trip, req.ownerId));
 }));
 
 // ---------------- Payments (settling up) ----------------
 
 // POST { from, to, amount (rupees), note }
 router.post('/:id/payments', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   const ids = new Set(trip.participants.map(p => String(p._id)));
   const { from, to, note } = req.body;
   const amount = toPaise(req.body.amount);
@@ -265,14 +305,14 @@ router.post('/:id/payments', wrap(async (req, res) => {
   if (amount <= 0) throw httpError(400, 'Amount must be more than ₹0');
   trip.payments.push({ from, to, amount, note: note || '' });
   await trip.save();
-  res.status(201).json(withSummary(trip));
+  res.status(201).json(withSummary(trip, req.ownerId));
 }));
 
 router.delete('/:id/payments/:payid', wrap(async (req, res) => {
-  const trip = await findTrip(req.params.id);
+  const trip = await findTrip(req);
   trip.payments.pull(req.params.payid);
   await trip.save();
-  res.json(withSummary(trip));
+  res.json(withSummary(trip, req.ownerId));
 }));
 
 export default router;

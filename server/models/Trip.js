@@ -57,6 +57,12 @@ const paymentSchema = new Schema(
 
 const tripSchema = new Schema(
   {
+    // Privacy (see utils/owner.js): device IDs allowed to see this trip,
+    // the device that created it, and the secret code used in share links.
+    // Old trips created before this existed have no ownerIds, so nobody sees them.
+    ownerIds: { type: [String], index: true, default: [] },
+    createdBy: { type: String, default: '' },
+    shareCode: { type: String, default: '' },
     name: { type: String, required: true, trim: true },
     destination: { type: String, trim: true, default: '' },
     participants: [participantSchema],
