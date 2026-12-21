@@ -1,0 +1,158 @@
+/* =========================================================
+   Opening animation (Intro.jsx).
+   Every class starts with "op-" so nothing here clashes with
+   the rest of the app's styles.
+   ========================================================= */
+.op {
+  --op-bg: #0a0a0c;
+  --op-paper: #f3ede2;   /* the same paper colour as the app, so the receipt "becomes" the app */
+  --op-ink: #151515;
+  --op-lime: #d4ff3a;
+  --op-muted: #8b8b94;
+
+  position: fixed; inset: 0; z-index: 100;
+  color: #fff; font-family: Inter, 'IBM Plex Sans', system-ui, sans-serif;
+  overflow: hidden;
+}
+.op *, .op *::before, .op *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ---------- Stage ---------- */
+.op-stage {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(55% 45% at 50% 45%, rgba(212, 255, 58, .09), transparent 70%),
+    var(--op-bg);
+  perspective: 900px;
+}
+.op-stage > * { grid-area: 1 / 1; }   /* stack everything in the centre */
+
+/* film-grain overlay */
+.op-grain {
+  position: absolute; inset: 0; pointer-events: none; opacity: .07; z-index: 50;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.op-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 40; }
+
+/* ---------- Receipt ---------- */
+.op-receipt {
+  position: relative;
+  width: min(300px, 52vw);
+  aspect-ratio: 3 / 4;          /* fixed ratio keeps the cut angle constant */
+}
+.op-piece {
+  position: absolute; inset: 0;
+  filter: drop-shadow(0 22px 30px rgba(0, 0, 0, .55));
+  will-change: transform;
+}
+.op-paper {
+  position: absolute; inset: 0;
+  background: var(--op-paper);
+  color: var(--op-ink);
+  border-radius: 6px;
+  padding: 9% 9% 8%;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(8.5px, 2.2vw, 12.5px);
+  display: flex; flex-direction: column; gap: .5em;
+}
+.op-p-joke  { color: #8a857b; font-style: italic; }
+.op-p-head  { display: flex; justify-content: space-between; letter-spacing: .15em; font-weight: 700; }
+.op-p-title { font-family: Syne, sans-serif; font-weight: 800; font-size: 1.5em; line-height: 1.05; letter-spacing: -.01em; margin-top: .3em; }
+.op-p-sub   { color: #6d6a63; }
+.op-p-rule  { border-top: 1.5px dashed #b9b3a6; margin: .2em 0; }
+.op-p-row   { display: flex; justify-content: space-between; }
+.op-p-total { font-weight: 700; font-size: 1.25em; }
+.op-p-bar {
+  margin-top: auto; min-height: 7%; flex: 0 1 11%;
+  background: repeating-linear-gradient(90deg,
+    var(--op-ink) 0 2px, transparent 2px 4px, var(--op-ink) 4px 5px, transparent 5px 8px,
+    var(--op-ink) 8px 11px, transparent 11px 13px);
+}
+.op-p-foot { text-align: center; color: #6d6a63; font-size: .85em; letter-spacing: .08em; }
+
+/* glowing knife line */
+.op-blade {
+  position: absolute; left: -20%;
+  width: 140%; height: 2px; margin-top: -1px;
+  background: linear-gradient(90deg, transparent, #fff 15%, #fff 85%, transparent);
+  box-shadow: 0 0 10px var(--op-lime), 0 0 28px var(--op-lime), 0 0 60px rgba(212, 255, 58, .6);
+  z-index: 5;
+}
+
+/* friend share pills */
+.op-tag {
+  position: absolute; translate: 0 -50%;
+  display: flex; gap: .6em; align-items: center;
+  padding: .45em 1em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .16);
+  backdrop-filter: blur(8px);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(9.5px, 2.5vw, 13px);
+  white-space: nowrap; color: #e8e8ea;
+}
+.op-tag b { color: var(--op-lime); }
+.op-tag.right { left: calc(100% + 14px); }
+.op-tag.left  { right: calc(100% + 14px); }
+
+/* burst ring when slices collapse */
+.op-ring {
+  width: 140px; height: 140px; border-radius: 50%;
+  border: 2px solid var(--op-lime); opacity: 0; pointer-events: none;
+}
+
+/* ---------- Logo ---------- */
+.op-brand {
+  display: flex; flex-direction: column; align-items: center;
+  gap: clamp(14px, 2.5vw, 26px);
+  text-align: center; padding: 0 20px;
+}
+.op-logo { display: flex; align-items: baseline; }
+.op-word {
+  position: relative;
+  font-family: Syne, sans-serif; font-weight: 800;
+  font-size: clamp(64px, 17vw, 176px);
+  line-height: .9; letter-spacing: -.05em;
+  opacity: 0;
+}
+/* the word is drawn twice and each copy is clipped along a diagonal cut */
+.op-half.top { display: block; clip-path: polygon(0 0, 100% 0, 100% 45%, 0 60%); }
+.op-half.bot { position: absolute; inset: 0; clip-path: polygon(0 60%, 100% 45%, 100% 100%, 0 100%); }
+.op-logo-blade {
+  position: absolute; left: -10%; width: 120%; height: 3px; margin-top: -1.5px;
+  background: linear-gradient(90deg, transparent, #fff 12%, #fff 88%, transparent);
+  box-shadow: 0 0 14px var(--op-lime), 0 0 40px var(--op-lime);
+}
+.op-dot {
+  font-family: Syne, sans-serif; font-weight: 800;
+  font-size: clamp(64px, 17vw, 176px); line-height: .9;
+  color: var(--op-lime); opacity: 0; display: inline-block;
+}
+
+.op-tagline { font-size: clamp(15px, 2.4vw, 20px); color: var(--op-muted); letter-spacing: .01em; }
+.op-tagline .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .1em; }
+.op-tagline .w > span { display: inline-block; }
+.op-tagline em { font-style: normal; color: #fff; }
+
+.op-cta {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 26px; border-radius: 999px; border: none; cursor: pointer;
+  background: var(--op-lime); color: #0a0a0c;
+  font: 600 15px Inter, 'IBM Plex Sans', sans-serif;
+  opacity: 0;
+  transition: box-shadow .3s, transform .3s;
+}
+.op-cta:hover { box-shadow: 0 0 0 6px rgba(212, 255, 58, .15), 0 10px 40px rgba(212, 255, 58, .35); transform: translateY(-2px); }
+.op-cta span { transition: transform .3s; }
+.op-cta:hover span { transform: translateX(4px); }
+
+.op-btn {
+  position: absolute; bottom: 18px; z-index: 60;
+  background: none; border: 1px solid rgba(255, 255, 255, .15); color: var(--op-muted);
+  padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  font: 500 13px Inter, 'IBM Plex Sans', sans-serif;
+}
+.op-btn:hover { color: #fff; border-color: rgba(255, 255, 255, .4); }
+.op-replay { right: 20px; opacity: 0; }
+.op-skip { left: 20px; }

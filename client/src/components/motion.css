@@ -1,0 +1,328 @@
+/* =========================================================
+   Motion system: "physical receipt & pocket change".
+   Rules followed everywhere in this file:
+   - only transform, opacity and clip-path are animated (GPU friendly)
+   - every interaction animation is 350ms or less
+   - the springy feel comes from one overshooting curve, --spring
+   - prefers-reduced-motion turns all of it off (bottom of file)
+   ========================================================= */
+:root {
+  /* roughly a spring with stiffness 400 / damping 28: fast, with a small overshoot */
+  --spring: cubic-bezier(.34, 1.45, .64, 1);
+  --snap: cubic-bezier(.2, .8, .2, 1);
+  /* one downward tooth; repeated along the bottom edge as a mask it gives the torn-receipt zigzag */
+  --zigzag: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg);
+}
+
+/* ---------- Category colours (badges + smart icon) ---------- */
+.cat-food     { --cat: var(--terracotta); }
+.cat-travel   { --cat: var(--slate); }
+.cat-stay     { --cat: var(--sage); }
+.cat-snacks   { --cat: var(--ochre); }
+.cat-activity { --cat: #8c4a5f; }
+.cat-other    { --cat: var(--ink-2); }
+
+.cat-badge {
+  width: 40px; height: 40px; flex-shrink: 0; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; background: var(--cat); border: var(--bw) solid var(--ink); box-shadow: 2px 2px 0 var(--ink);
+}
+
+/* ---------- 2. Smart category icon ---------- */
+.title-field { display: flex; align-items: center; gap: 10px; }
+.title-field input { flex: 1; }
+/* (rubber-stamp category badge: see the v6 section below) */
+
+/* ---------- v6: rubber-stamp category badge ---------- */
+.stamp-slot { position: relative; width: 84px; height: 42px; flex-shrink: 0; display: grid; place-items: center; }
+.stamp-badge {
+  grid-area: 1 / 1; padding: 4px 9px; border: 2.5px double var(--cat); border-radius: 5px; color: var(--cat);
+  font: 700 .85rem var(--mono); letter-spacing: .08em; background: var(--paper-2);
+  transform: rotate(-6deg);
+}
+.stamp-badge.in  { animation: stamp-slam 320ms var(--spring) both; }
+.stamp-badge.out { animation: stamp-lift 200ms ease-in both; }
+@keyframes stamp-slam { 0% { opacity: 0; transform: rotate(-6deg) scale(1.4); } 100% { opacity: 1; transform: rotate(-6deg) scale(1); } }
+@keyframes stamp-lift { to { opacity: 0; transform: rotate(-12deg) scale(.8) translateY(-6px); } }
+
+/* ---------- 1. Receipt printer pull-to-refresh ---------- */
+body { overscroll-behavior-y: contain; } /* stop the browser's own pull-to-refresh fighting ours */
+.ptr-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.ptr-head h2 { margin: 0; }
+.ptr-stage { position: relative; }
+.ptr-slot {
+  position: absolute; top: 0; left: 50%; width: 180px; height: 8px; margin-left: -90px; z-index: 3;
+  background: var(--ink); border-radius: 0 0 6px 6px; transition: opacity 150ms;
+}
+.ptr-window {
+  position: absolute; top: 4px; left: 0; right: 0; height: 110px; overflow: hidden;
+  pointer-events: none; z-index: 2;
+}
+.ptr-paper {
+  width: 160px; height: 110px; margin: 0 auto; padding: 12px 12px 18px;
+  font-family: var(--mono); font-size: 10px; display: flex; flex-direction: column; gap: 6px;
+  position: relative; isolation: isolate;
+  transition: transform 300ms var(--snap);
+}
+/* The white sheet sits behind the text. The mask cuts the zigzag edge, and the
+   drop-shadows on the parent draw a 1.5px ink outline that follows the zigzag. */
+.ptr-paper {
+  filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink));
+}
+.ptr-paper::before, .receipt-paper::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: #fff;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, var(--zigzag) bottom / 12px 8px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, var(--zigzag) bottom / 12px 8px repeat-x;
+}
+.ptr.dragging .ptr-paper, .ptr.dragging .ptr-content { transition: none; } /* follow the finger exactly */
+.ptr-line { display: flex; justify-content: space-between; }
+.ptr-dash { height: 0; border-top: 1.5px dashed var(--ink); transform-origin: left; }
+.ptr-ticks { display: flex; gap: 6px; margin-top: 2px; }
+.ptr-ticks span { width: 14px; height: 3px; background: var(--ink); opacity: .15; }
+.ptr.printing .ptr-ticks span { animation: tick 600ms steps(2) infinite; }
+.ptr.printing .ptr-ticks span:nth-child(2) { animation-delay: 100ms; }
+.ptr.printing .ptr-ticks span:nth-child(3) { animation-delay: 200ms; }
+.ptr.printing .ptr-ticks span:nth-child(4) { animation-delay: 300ms; }
+.ptr.printing .ptr-ticks span:nth-child(5) { animation-delay: 400ms; }
+@keyframes tick { 50% { opacity: 1; } }
+.ptr-content { position: relative; z-index: 1; background: var(--paper-2); transition: transform 300ms var(--snap); }
+
+/* feed rows fade in one after another, 30ms apart */
+.history > li { animation: feed-in 280ms var(--snap) backwards; animation-delay: calc(var(--n, 0) * 30ms); }
+@keyframes feed-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 3. Receipt unfurl ---------- */
+.receipt-unfurl { padding: 0 4px 18px 58px; }
+.receipt-paper-wrap { filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink)) drop-shadow(0 -1.5px 0 var(--ink)); }
+.receipt-paper {
+  position: relative; isolation: isolate;
+  padding: 14px 16px 24px; font-family: var(--mono); font-size: 0.82rem;
+  transform-origin: top;
+  animation: unfurl 340ms var(--snap) both;
+}
+@keyframes unfurl {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(-6px); }
+  to   { clip-path: inset(0 0 0 0);    transform: none; }
+}
+.r-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.r-row > span:last-child { white-space: nowrap; }
+.r-head { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.r-sub { color: var(--muted); font-size: 0.74rem; }
+.r-item + .r-item { margin-top: 4px; }
+.r-total { font-weight: 600; font-size: 0.95rem; }
+.r-split .person { gap: 6px; }
+/* perforation: a row of small dots, like the tear line on a ticket */
+hr.perf {
+  border: none; height: 2px; margin: 10px -16px;
+  background: radial-gradient(circle, var(--rule) 1px, transparent 1.5px) 0 0 / 8px 2px repeat-x;
+}
+.receipt-paper .h-actions { margin-top: 12px; font-family: var(--sans); }
+
+/* ---------- 4. Swipe-to-settle tear ---------- */
+.transfer::before, .transfer::after { display: none; } /* old notches; the track has its own tear line now */
+.transfer-main {
+  border-bottom: none; margin-bottom: 10px; padding-bottom: 6px;
+  transform-origin: left bottom; transition: transform 300ms var(--spring);
+}
+.transfer.settled .transfer-main { transform: translateY(-3px) rotate(-1.5deg); }
+
+.swipe {
+  position: relative; height: 52px; border: 1.5px solid var(--ink); border-radius: 999px;
+  background: var(--paper); margin-bottom: 10px; overflow: hidden; touch-action: pan-y;
+  user-select: none; -webkit-user-select: none;
+}
+.swipe-tear { z-index: 1;
+  position: absolute; left: 24px; right: 24px; top: 50%; height: 2px; margin-top: -1px;
+  background: radial-gradient(circle, var(--ink) 1.2px, transparent 1.6px) 0 0 / 9px 2px repeat-x; opacity: .35;
+}
+.swipe-fill {
+  position: absolute; inset: 0; background: var(--ochre); transform-origin: left;
+  transition: transform 300ms var(--spring);
+}
+.swipe.dragging .swipe-fill, .swipe.dragging .swipe-knob { transition: none; }
+.swipe-label {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 0.8rem; font-weight: 600; letter-spacing: .04em; pointer-events: none;
+  padding-left: 40px;
+}
+.swipe-label { z-index: 2; }
+.swipe-label span { background: var(--paper); padding: 2px 8px; }
+.transfer { box-shadow: var(--hard); }
+.swipe-knob {
+  position: absolute; top: 3px; left: 4px; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--ink); color: var(--paper); border: none; cursor: grab; touch-action: none;
+  display: flex; align-items: center; justify-content: center; z-index: 2;
+  transition: transform 300ms var(--spring);
+}
+.swipe-knob:active { cursor: grabbing; }
+.swipe-knob:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.swipe.done .swipe-fill { transform: scaleX(1); }
+/* the tear: the bottom stub drops off the ticket along the perforation and fades */
+.swipe.done { animation: tear 340ms cubic-bezier(.5, 0, .75, 0) both; }
+.swipe.done .swipe-tear { opacity: 1; }
+@keyframes tear {
+  from { transform: none; opacity: 1; }
+  to   { transform: translateY(18px) rotate(2deg); opacity: 0; }
+}
+
+/* SETTLED ink stamp: slams down at 1.4x and bounces to 1x */
+.stamp {
+  position: absolute; top: 14px; right: 18px; z-index: 4;
+  padding: 6px 14px; border: 3px double var(--sage); border-radius: 6px; color: var(--sage);
+  font-family: var(--mono); font-weight: 700; font-size: .95rem; letter-spacing: .08em; white-space: nowrap;
+  background: rgba(250, 248, 245, .9); pointer-events: none;
+  transform: rotate(-12deg);
+  animation: stamp 340ms var(--spring) 120ms both;
+}
+@keyframes stamp {
+  0%   { opacity: 0; transform: rotate(-12deg) scale(1.5); }
+  60%  { opacity: 1; transform: rotate(-12deg) scale(.94); }
+  100% { opacity: .92; transform: rotate(-12deg) scale(1); }
+}
+
+/* ---------- 5. Coin cascade ---------- */
+.coins { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.coin-x { position: absolute; left: 0; top: 0; animation: coin-x 1.1s linear var(--delay) both; }
+.coin-y {
+  position: absolute; left: 0; top: 0; translate: -50% -50%;
+  border-radius: 50%; border: var(--bw) solid var(--ink);
+  /* flat "metallic" shading: a hard diagonal highlight plus an inner rim */
+  background: linear-gradient(135deg, rgba(255,255,255,.55) 0 30%, transparent 30%), var(--c);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .15);
+  animation: coin-y 1.1s var(--delay) both;
+}
+.coin-y.strip, .rain-piece.strip { border-radius: 1px; box-shadow: none; background: var(--paper-2); border-color: var(--c); border-width: 1px 1px 1px 3px; }
+@keyframes coin-x { from { transform: translateX(0); } to { transform: translateX(var(--dx)); } }
+/* up fast and slowing (ease-out), then down speeding up (ease-in) = gravity */
+@keyframes coin-y {
+  0%   { transform: translateY(0) rotate(0); opacity: 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  8%   { opacity: 1; }
+  40%  { transform: translateY(var(--up)) rotate(calc(var(--spin) * .4)); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  80%  { opacity: 1; }
+  100% { transform: translateY(var(--fall)) rotate(var(--spin)); opacity: 0; }
+}
+
+.all-settled { position: relative; text-align: center; padding: 26px 0 10px; }
+.settled-pill {
+  display: inline-block; padding: 8px 18px; border-radius: 999px; border: 1.5px solid var(--ink);
+  background: var(--lime); font-family: var(--mono); font-weight: 600; letter-spacing: .04em;
+  animation: icon-in 340ms var(--spring) both;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  .receipt-unfurl { padding-left: 0; }
+  .stamp { font-size: 1rem; top: 10px; right: 10px; }
+}
+
+
+/* ---------- v5: odometer digits ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.odo { display: inline-block; }
+.odo-row { display: inline-flex; align-items: baseline; }
+.odo-col { display: inline-block; height: 1.2em; line-height: 1.2em; overflow: hidden; vertical-align: bottom; }
+.odo-strip { display: flex; flex-direction: column; transition: transform 400ms cubic-bezier(.2, .9, .25, 1); }
+.odo-strip > span { height: 1.2em; }
+.odo-col:nth-last-child(2) .odo-strip { transition-delay: 30ms; }
+.odo-col:nth-last-child(4) .odo-strip { transition-delay: 60ms; }
+
+/* ---------- v5: tug-of-war balance bars ---------- */
+.net-bar { height: 12px; border: var(--bw) solid var(--ink); background: var(--paper); }
+.net-bar div {
+  position: absolute; top: 0; bottom: 0; width: 50%;
+  transform: scaleX(var(--s)); transition: transform 400ms var(--spring);
+  animation: bar-grow 520ms var(--spring) both; animation-delay: calc(var(--row, 0) * 60ms);
+}
+.net-bar .pos { left: 50%; right: auto; transform-origin: left center; background: var(--sage); }
+.net-bar .neg { right: 50%; left: auto; transform-origin: right center; background: var(--terracotta); }
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(var(--s)); } }
+
+/* ---------- v5: trip log rows as liftable cards ---------- */
+.history { display: flex; flex-direction: column; gap: 10px; }
+.history-item, .history-item:last-child {
+  border: var(--bw) solid var(--ink); border-radius: var(--radius); background: var(--paper-2);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.history-item .h-toggle, .history-item.payment { padding: 12px 14px; }
+@media (hover: hover) {
+  .history-item:hover { transform: translate(-2px, -2px); box-shadow: var(--hard); }
+}
+.history-item.open { box-shadow: var(--hard); transform: translate(-2px, -2px); }
+.history-item.payment { background: #e7efe9; border-color: var(--sage); }
+/* the receipt unrolls from a dashed perforation line under the row */
+.receipt-unfurl { padding: 0 14px 18px 68px; border-top: 1px dashed var(--ink); margin: 0 14px; padding-top: 14px; padding-left: 0; padding-right: 0; }
+
+/* ---------- v5: add-expense form feeds up like a fresh receipt ---------- */
+.receipt-sheet {
+  position: relative; isolation: isolate; border: none !important; background: transparent !important;
+  padding-bottom: 34px;
+  filter: drop-shadow(1px 0 0 var(--ink)) drop-shadow(-1px 0 0 var(--ink)) drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink));
+  animation: feed-up 340ms var(--snap) both;
+}
+.receipt-sheet::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; background: #fff;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 9px) no-repeat, var(--zigzag) bottom / 14px 10px repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - 9px) no-repeat, var(--zigzag) bottom / 14px 10px repeat-x;
+}
+.receipt-sheet h2::after {
+  content: 'SLICED#0001'; display: block; margin-top: 4px;
+  font: 500 .7rem var(--mono); letter-spacing: .14em; color: var(--muted);
+}
+@keyframes feed-up {
+  from { transform: translateY(40px); clip-path: inset(100% -10px -10px -10px); }
+  to   { transform: none;              clip-path: inset(-10px -10px -10px -10px); }
+}
+
+/* ---------- v5: "0 IOUs · Friendships Saved" stamp ---------- */
+.iou-stamp {
+  display: inline-block; padding: 10px 20px; border: 3px double var(--terracotta); border-radius: 6px;
+  color: var(--terracotta); font: 700 1rem var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  transform: rotate(-4deg); background: var(--paper-2);
+  animation: iou-in 340ms var(--spring) 350ms both;
+}
+@keyframes iou-in {
+  0% { opacity: 0; transform: rotate(-4deg) scale(1.5); }
+  60% { opacity: 1; transform: rotate(-4deg) scale(.95); }
+  100% { opacity: 1; transform: rotate(-4deg) scale(1); }
+}
+.settle-banner.done { justify-content: center; background: var(--paper-2); }
+
+@media (max-width: 760px) {
+  .receipt-unfurl { margin: 0 10px; }
+  .history-item .h-toggle, .history-item.payment { padding: 10px; }
+  .iou-stamp { font-size: .85rem; padding: 8px 14px; }
+}
+
+/* ---------- v6: full-screen coin rain when everything is settled ---------- */
+.coin-rain { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+.rain-piece {
+  position: absolute; top: -30px; border-radius: 50%; border: var(--bw) solid var(--ink);
+  background: linear-gradient(135deg, rgba(255,255,255,.55) 0 30%, transparent 30%), var(--c);
+  animation: rain 1.2s cubic-bezier(.45, 0, .8, .6) var(--delay) both;
+}
+.rain-piece.strip { border-radius: 1px; }
+@keyframes rain {
+  0%   { transform: translate(0, 0) rotate(0); opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translate(var(--dx), 92vh) rotate(var(--spin)); opacity: 0; }
+}
+
+/* ---------- v6: zine stickers and ticket pieces ---------- */
+.tag {
+  display: inline-block; margin-top: 2px; padding: 2px 8px; border: var(--bw) solid var(--ink); border-radius: 999px;
+  font: 700 .66rem var(--mono); letter-spacing: .06em; box-shadow: 2px 2px 0 var(--ink); white-space: nowrap;
+}
+.tag-fund { background: var(--sage); color: #fff; transform: rotate(-1.5deg); }
+.tag-vibe { background: var(--ochre); color: var(--ink); transform: rotate(1deg); }
+.tag-debt { background: var(--terracotta); color: #fff; transform: rotate(-1deg); }
+
+/* ---------- Reduced motion: everything becomes instant ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .smart-glyph, .smart-bg, .ptr-paper, .ptr-content, .history > li, .receipt-paper,
+  .transfer-main, .swipe, .swipe-fill, .swipe-knob, .stamp, .settled-pill, .ptr-ticks span,
+  .odo-strip, .net-bar div, .history-item, .receipt-sheet, .iou-stamp, .stamp-badge {
+    animation: none !important; transition: none !important;
+  }
+  .smart-glyph.out { display: none; }
+  .stamp { opacity: .92; }
+}

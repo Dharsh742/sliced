@@ -1,0 +1,183 @@
+/* =========================================================
+   stage.css: the intro's look, carried into the whole app (v7).
+   Loaded last, so these rules win over styles.css and motion.css.
+
+   Think of it in two layers, exactly like the intro:
+   1. the STAGE: near-black page, faint lime glow, film grain,
+      white Syne headings, glowing "blade" cut lines;
+   2. the RECEIPT: cream paper cards floating on the stage with
+      a soft drop shadow, dark ink text, lime as the only highlight.
+   ========================================================= */
+
+/* ---------- 1. Stage ---------- */
+html { background: var(--stage); }
+body {
+  background:
+    radial-gradient(60% 40% at 50% -5%, rgba(212, 255, 58, .10), transparent 70%),
+    var(--stage);
+  background-attachment: fixed;
+  color: var(--stage-text);
+  font-family: var(--sans);
+}
+/* film grain, same SVG noise as the intro */
+body::after { opacity: .07; z-index: 95; }
+::selection { background: var(--lime); color: var(--stage); }
+
+.topbar { padding-top: 22px; }
+.brand { font-family: var(--display); font-weight: 800; font-size: 1.8rem; letter-spacing: -0.05em; color: var(--stage-text); }
+.brand-dot { color: var(--lime); }
+.link-btn { color: var(--stage-muted); }
+.link-btn:hover { color: var(--lime); }
+
+h1, h2, h3 { font-family: var(--display); font-weight: 800; letter-spacing: -0.035em; }
+h1 em, h2 em { background: none; padding: 0; margin: 0; color: var(--lime); font-style: normal; }
+
+/* The glowing knife line from the intro, used as a divider */
+.blade-cut {
+  position: relative; height: 2px; margin: 4px -2% 26px;
+  background: linear-gradient(90deg, transparent, #fff 18%, #fff 82%, transparent);
+  box-shadow: 0 0 10px var(--lime), 0 0 26px rgba(212, 255, 58, .7);
+  transform: rotate(-0.6deg);
+  animation: blade-in 600ms cubic-bezier(.7, 0, .3, 1) both;
+  transform-origin: left center;
+}
+@keyframes blade-in { from { transform: rotate(-0.6deg) scaleX(0); } to { transform: rotate(-0.6deg) scaleX(1); } }
+
+.footer { color: var(--stage-muted); border-top: none; position: relative; }
+.footer::before {
+  content: ''; position: absolute; left: 10%; right: 10%; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+  box-shadow: 0 0 12px rgba(212, 255, 58, .5);
+}
+
+/* Home hero sits directly on the stage */
+.hero .kicker { color: var(--lime); }
+.hero h1 { color: var(--stage-text); font-size: clamp(2.6rem, 7.5vw, 5rem); line-height: .92; }
+.hero p.muted { color: var(--stage-muted); }
+.hero .btn.ghost { background: transparent; color: var(--stage-text); border: 1px solid var(--stage-line); }
+.hero .btn.ghost:hover { border-color: var(--lime); color: var(--lime); background: transparent; }
+
+/* Tabs: quiet grey text on the stage, the active one is a lime pill */
+.tabs { gap: 6px; }
+.tabs button { color: var(--stage-muted); border: 1px solid transparent; font-family: var(--sans); font-weight: 600; }
+.tabs button:hover { color: var(--stage-text); border-color: var(--stage-line); }
+.tabs button.active { background: var(--lime); color: var(--stage); border-color: var(--lime); box-shadow: 0 0 0 4px rgba(212, 255, 58, .12); transform: none; }
+
+/* ---------- Buttons ---------- */
+/* primary = the intro's "Start a trip" button: lime pill with a glow on hover */
+.btn { border-radius: 999px; }
+.btn.primary { background: var(--lime); color: var(--stage); border: none; box-shadow: none; }
+.btn.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 0 0 6px rgba(212, 255, 58, .15), 0 10px 30px rgba(212, 255, 58, .3); }
+.btn.primary:active:not(:disabled) { transform: translateY(1px) scale(.98); box-shadow: none; }
+.btn.small.primary { box-shadow: none; }
+.btn.ghost { background: transparent; border: 1px solid var(--ink); color: var(--ink); }
+.btn.ghost:hover { background: var(--paper-3); }
+.btn.danger { color: var(--coral); border-color: var(--coral); }
+
+.alert { background: rgba(255, 107, 74, .1); border: 1px solid var(--coral); color: #ffb4a3; border-radius: var(--radius); }
+
+/* ---------- 2. Receipt-paper cards ---------- */
+.card, .stats, .trip-ticket, .modal {
+  background: var(--paper); color: var(--ink); border: none; border-radius: var(--radius); box-shadow: var(--lift);
+}
+.card h2, .trip-ticket h1, .modal h3 { color: var(--ink); }
+.card h2 em, .modal h3 em { color: var(--ink); background: linear-gradient(transparent 58%, var(--lime) 58% 94%, transparent 94%); padding: 0 .1em; }
+.card .kicker { color: var(--muted); }
+.trip-ticket h1 { font-size: clamp(2.1rem, 5.5vw, 3.4rem); line-height: .95; }
+
+/* ticket notches and stub notches are "holes" punched through to the dark stage */
+.trip-ticket::before, .trip-ticket::after,
+.stat + .stat::before, .stat + .stat::after { background: var(--stage); border: none; }
+.stat + .stat { border-color: var(--ink); }
+.ticket-top { border-bottom-color: var(--ink); }
+.serial { background: var(--ink); color: var(--lime); }
+.meter { background: var(--lime); border: none; box-shadow: none; color: var(--ink); }
+
+/* settle banner: a dark slab on the stage with a lime edge, like the intro CTA area */
+.card.settle-banner {
+  background: var(--stage-2); color: var(--stage-text); border: 1px solid var(--stage-line);
+  box-shadow: inset 0 0 0 1px rgba(212, 255, 58, .08), 0 0 40px rgba(212, 255, 58, .06);
+}
+.card.settle-banner p { color: var(--stage-text); }
+.card.settle-banner strong { color: var(--lime); }
+.settle-banner.done { background: var(--paper); }
+
+/* forms and chips on paper */
+.chip.on, .segmented button.active { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+.segmented { border-radius: 999px; }
+input, select { border-radius: 8px; }
+
+/* friends' avatars: bright tiles, dark initials */
+.avatar { color: var(--stage); border: none; border-radius: 6px; }
+
+/* status stickers */
+.tag { border: none; box-shadow: none; font-family: var(--mono); }
+.tag-fund { background: var(--lime); color: var(--ink); }
+.tag-vibe { background: var(--paper-3); color: var(--ink); }
+.tag-debt { background: var(--coral); color: #fff; }
+.net-bar { border-color: var(--ink); background: var(--paper-2); }
+.net-bar .pos { background: var(--lime); box-shadow: inset 0 0 0 1px var(--ink); }
+.net-bar .neg { background: var(--coral); }
+
+/* trip log */
+.cat-food, .cat-travel, .cat-stay, .cat-snacks, .cat-activity { --cat: var(--ink); }
+.cat-other { --cat: var(--coral); }
+.cat-badge { background: var(--ink); color: var(--lime); border: none; box-shadow: none; border-radius: 8px; }
+.history-item, .history-item:last-child { background: var(--paper-2); border-color: var(--ink); border-radius: 8px; }
+.history-item.payment { background: #eef6d2; border-color: var(--ink); }
+.h-icon.paid { background: var(--ink); color: var(--lime); border-color: var(--ink); }
+.stamp-badge { background: var(--paper); }
+
+/* add-expense receipt: no ink outline on the dark stage, just the intro's drop shadow */
+.receipt-sheet { filter: drop-shadow(0 22px 30px rgba(0, 0, 0, .55)); }
+.receipt-sheet::before { background: var(--paper); }
+.preview { border-radius: 8px; }
+
+/* settle up */
+.transfer { background: var(--paper-2); box-shadow: none; border: var(--bw) solid var(--ink); border-radius: 8px; }
+.swipe-fill { background: var(--lime); }
+.swipe-knob { background: var(--ink); color: var(--lime); }
+.swipe-label span { background: var(--paper); border-radius: 4px; }
+.stamp, .iou-stamp {
+  color: var(--ink); border: 3px double var(--ink); background: var(--lime);
+}
+
+/* pull-to-refresh paper on the paper card */
+.ptr-slot { background: var(--ink); }
+
+@media (max-width: 760px) {
+  .blade-cut { margin: 2px -4% 20px; }
+  .brand { font-size: 1.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blade-cut { animation: none; }
+}
+
+/* small polish */
+.brand { gap: 0; }
+.card.settle-banner strong { font-family: var(--mono); }
+
+/* ---------- v8: readable section headings ----------
+   Syne at weight 800 with tight tracking is great for the logo and the big
+   trip title, but tiring for sentence-length headings. For section headings
+   (h2) we keep Syne but use weight 700, open the letter-spacing slightly,
+   make it a bit smaller with a comfortable line-height, and underline the
+   emphasised word instead of painting a marker over it. */
+.card h2 {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-size: clamp(1.15rem, 2.4vw, 1.35rem);
+  line-height: 1.3;
+  word-spacing: 0.06em;
+}
+.card h2 em {
+  background: none; padding: 0;
+  text-decoration: underline; text-decoration-color: var(--lime);
+  text-decoration-thickness: .28em; text-underline-offset: -.06em; text-decoration-skip-ink: none;
+}
+
+/* the add-expense heading already shows SLICED#0001 underneath */
+.receipt-sheet h2::after { margin-top: 6px; }
+/* the dark settle banner sentence: same treatment */
+.card.settle-banner p { font-weight: 700; letter-spacing: 0.01em; line-height: 1.3; font-size: clamp(1.05rem, 2.2vw, 1.25rem); }
